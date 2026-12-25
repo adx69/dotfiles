@@ -30,10 +30,11 @@ install -m 644 fonts/*.ttf /usr/local/share/fonts/nerd/
 fc-cache -f
 fc-match "$FAMILY" | tee /dev/stderr | grep -q 'JetBrainsMonoNLNerdFontMono'
 
-echo "==> Setting font"
+echo "==> Setting font and 30 second screen timeout"
+# kmscon ignores the kernel's consoleblank, so it needs its own timeout.
 [ -f "$CONF.before-font" ] || cp "$CONF" "$CONF.before-font"
-sed -i -E '/^(font-engine|font-name|font-size)=/d' "$CONF"
-printf 'font-engine=pango\nfont-name=%s\nfont-size=%s\n' "$FAMILY" "$SIZE" >> "$CONF"
+sed -i -E '/^(font-engine|font-name|font-size|dpms-timeout)=/d' "$CONF"
+printf 'font-engine=pango\nfont-name=%s\nfont-size=%s\ndpms-timeout=30\n' "$FAMILY" "$SIZE" >> "$CONF"
 
 echo "==> Switching tty1"
 ln -sfn /usr/lib/systemd/system/kmsconvt@.service /etc/systemd/system/autovt@tty1.service

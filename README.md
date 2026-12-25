@@ -72,7 +72,8 @@ one machine go in `~/.zshrc.local`, which is never synced.
 ## Server screen font
 
 For a server with a monitor attached. This shows the prompt icons properly on
-that screen and logs it out. SSH is not affected. The size is 10 if left out.
+that screen, turns the screen off after 30 idle seconds, and logs it out. SSH is
+not affected. The size is 10 if left out.
 
 ```bash
 dots console homeserver
@@ -109,7 +110,7 @@ ssh -t homeserver 'sudo bash ~/console-font/undo.sh'
 | `run_once_before_packages.sh.tmpl` | Installs tools |
 | `run_once_after_ssh-key.sh.tmpl` | Unlocks the SSH key on a new Mac |
 | `new-server.sh` | First login to a server, used by `dots new` |
-| `console/` | Screen font scripts, used by `dots console` |
+| `console/` | Screen font and its scripts, used by `dots console` |
 
 ## SSH key
 

@@ -34,7 +34,7 @@ if [[ $OSTYPE == darwin* ]]; then
     if [[ $1 == console ]]; then
       [[ -n $2 ]] || { print "usage: dots console NAME [SIZE]"; return 1 }
       ssh $2 'mkdir -p ~/console-font/fonts' &&
-      scp -q ~/Library/Fonts/JetBrainsMonoNLNerdFontMono-{Regular,Bold}.ttf "${2}:console-font/fonts/" &&
+      scp -q $src/console/fonts/JetBrainsMonoNLNerdFontMono-{Regular,Bold}.ttf "${2}:console-font/fonts/" &&
       scp -q $src/console/{install,undo}.sh "${2}:console-font/" &&
       ssh -t $2 "sudo bash ~/console-font/install.sh ${3:-10}"
       return
