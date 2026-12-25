@@ -1,0 +1,89 @@
+typeset -U path fpath
+has() { command -v "$1" >/dev/null 2>&1; }
+
+# ---------- Mac only ----------
+if [[ $OSTYPE == darwin* ]]; then
+  [[ -z $HOMEBREW_PREFIX && -x /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
+  SHARE="${HOMEBREW_PREFIX:-/opt/homebrew}/share"
+  fpath=("$SHARE/zsh-completions" "$SHARE/zsh/site-functions" $fpath)
+  export JAVA_HOME=$(/usr/libexec/java_home -v 21 2>/dev/null)
+  export BUN_INSTALL="$HOME/.bun"
+  export PATH="$BUN_INSTALL/bin:$PATH"
+
+  alias ls='ls -pG'
+  alias server='ssh home' oracle='ssh oracle' contabo='ssh contabo'
+  alias ports='lsof -iTCP -sTCP:LISTEN -n -P'
+  alias update='brew update && brew upgrade'
+  alias zshrc='chezmoi edit --apply ~/.zshrc'
+
+  # Send shared config to the servers: dots, or dots home
+  dots() {
+    local h hosts=("$@")
+    (( $# )) || hosts=(home oracle contabo)
+    for h in $hosts; do
+      print "== $h"
+      ssh $h 'mkdir -p ~/.local/share/chezmoi; cp -n ~/.zshrc ~/.zshrc.before-dots 2>/dev/null; true' &&
+      rsync -a --delete ~/.local/share/chezmoi/ $h:.local/share/chezmoi/ &&
+      ssh -t $h '[ -x ~/.local/bin/chezmoi ] || sh -c "$(curl -fsLS get.chezmoi.io)" -- -b ~/.local/bin; ~/.local/bin/chezmoi apply'
+    done
+  }
+
+# ---------- Servers only ----------
+else
+  SHARE=/usr/share
+  alias ls='ls -p --color=auto'
+  alias ports='sudo ss -tulpn'
+  alias update='sudo apt update && sudo apt upgrade'
+  alias sc='sudo systemctl' jf='sudo journalctl -f'
+fi
+
+# ---------- Everywhere ----------
+export PATH="$HOME/.local/bin:$PATH"
+export EDITOR=nano
+bindkey -e
+
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt HIST_IGNORE_DUPS HIST_IGNORE_SPACE SHARE_HISTORY AUTO_CD INTERACTIVE_COMMENTS
+
+autoload -Uz compinit
+compinit
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
+
+if has eza; then
+  alias ll='eza -l --git' la='eza -la --git' lt='eza --tree --level=2'
+fi
+has batcat && alias bat='batcat'
+alias ..='cd ..' df='df -h' reload='exec zsh' myip='curl -s ifconfig.me'
+alias gs='git status' gl='git log --oneline --graph -20'
+alias d='docker' dc='docker compose' dps='docker ps'
+alias dcu='docker compose up -d' dcd='docker compose down'
+alias dcl='docker compose logs -f' dcp='docker compose pull'
+
+if has mise; then
+  eval "$(mise activate zsh)"
+  _dedupe_path() { path=($path) }
+  precmd_functions+=(_dedupe_path)
+fi
+
+[ -f "$SHARE/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && source "$SHARE/zsh-autosuggestions/zsh-autosuggestions.zsh"
+
+# Ctrl-R: Atuin where installed, fzf elsewhere
+if has atuin; then
+  has fzf && FZF_CTRL_R_COMMAND= source <(fzf --zsh)
+  eval "$(atuin init zsh --disable-up-arrow)"
+elif has fzf; then
+  source <(fzf --zsh)
+fi
+
+has zoxide && eval "$(zoxide init zsh)"
+has starship && eval "$(starship init zsh)"
+
+# This machine only, never synced
+[ -f ~/.zshrc.local ] && source ~/.zshrc.local
+
+# Keep last
+[ -f "$SHARE/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && source "$SHARE/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
