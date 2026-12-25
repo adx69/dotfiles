@@ -23,11 +23,20 @@ if [[ $OSTYPE == darwin* ]]; then
   # dots                        update all servers
   # dots NAME                   update one server
   # dots new NAME [FIRST_USER] [KEY_FILE]   set up a new or reset server
+  # dots console NAME [SIZE]    Nerd Font on a server's attached screen
   dots() {
     local h src=~/.local/share/chezmoi failed=()
     if [[ $1 == new ]]; then
       shift
       bash $src/new-server.sh "$@" && dots $1
+      return
+    fi
+    if [[ $1 == console ]]; then
+      [[ -n $2 ]] || { print "usage: dots console NAME [SIZE]"; return 1 }
+      ssh $2 'mkdir -p ~/console-font/fonts' &&
+      scp -q ~/Library/Fonts/JetBrainsMonoNLNerdFontMono-{Regular,Bold}.ttf "${2}:console-font/fonts/" &&
+      scp -q $src/console/{install,undo}.sh "${2}:console-font/" &&
+      ssh -t $2 "sudo bash ~/console-font/install.sh ${3:-10}"
       return
     fi
     for h in ${@:-$servers}; do

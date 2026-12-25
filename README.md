@@ -56,6 +56,7 @@ shortcuts read their server list from there, so nothing else needs changing.
 | `zshrc` | Edit the shared `.zshrc` on the Mac |
 | `dots` | Update all servers |
 | `dots NAME` | Update one server |
+| `dots console NAME` | Nerd Font on a server's attached screen |
 | `oracle`, `contabo`, `homeserver` | SSH to that server (`server` is `homeserver`) |
 
 Save changes to GitHub:
@@ -67,6 +68,22 @@ git add -A && git commit -m "Update dotfiles" && git push
 
 Do not edit `~/.zshrc` on a server, because `dots` replaces it. Settings for
 one machine go in `~/.zshrc.local`, which is never synced.
+
+## Server screen font
+
+For a server with a monitor attached. This shows the prompt icons properly on
+that screen and logs it out. SSH is not affected. The size is 10 if left out.
+
+```bash
+dots console homeserver
+dots console homeserver 14
+```
+
+Go back to the normal screen:
+
+```bash
+ssh -t homeserver 'sudo bash ~/console-font/undo.sh'
+```
 
 ## Shortcuts
 
@@ -92,6 +109,7 @@ one machine go in `~/.zshrc.local`, which is never synced.
 | `run_once_before_packages.sh.tmpl` | Installs tools |
 | `run_once_after_ssh-key.sh.tmpl` | Unlocks the SSH key on a new Mac |
 | `new-server.sh` | First login to a server, used by `dots new` |
+| `console/` | Screen font scripts, used by `dots console` |
 
 ## SSH key
 
