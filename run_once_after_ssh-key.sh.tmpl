@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+# Unlock the SSH key on a new Mac. Asks for the key passphrase.
+set -e
+[ -f ~/.ssh/adx.key ] && exit 0
+umask 077
+tmp="$(mktemp ~/.ssh/adx.key.XXXXXX)"
+trap 'rm -f "$tmp"' EXIT
+"${CHEZMOI_EXECUTABLE:-chezmoi}" age decrypt --passphrase --output "$tmp" "$CHEZMOI_SOURCE_DIR/adx.key.age"
+ssh-keygen -y -P '' -f "$tmp" >/dev/null
+mv "$tmp" ~/.ssh/adx.key
+{{ end -}}

@@ -11,21 +11,33 @@ if [[ $OSTYPE == darwin* ]]; then
   export PATH="$BUN_INSTALL/bin:$PATH"
 
   alias ls='ls -pG'
-  alias server='ssh home' oracle='ssh oracle' contabo='ssh contabo'
+  # Every Host in ~/.ssh/config is a server: "oracle" connects, "dots" updates all
+  servers=(${(f)"$(awk '$1 == "Host" && $2 !~ /[*?!]/ {print $2}' ~/.ssh/config 2>/dev/null)"})
+  for h in $servers; do alias $h="ssh $h"; done
+  unset h
+  alias server='ssh homeserver'
   alias ports='lsof -iTCP -sTCP:LISTEN -n -P'
   alias update='brew update && brew upgrade'
   alias zshrc='chezmoi edit --apply ~/.zshrc'
 
-  # Send shared config to the servers: dots, or dots home
+  # dots                        update all servers
+  # dots NAME                   update one server
+  # dots new NAME [FIRST_USER] [KEY_FILE]   set up a new or reset server
   dots() {
-    local h hosts=("$@")
-    (( $# )) || hosts=(home oracle contabo)
-    for h in $hosts; do
+    local h src=~/.local/share/chezmoi failed=()
+    if [[ $1 == new ]]; then
+      shift
+      bash $src/new-server.sh "$@" && dots $1
+      return
+    fi
+    for h in ${@:-$servers}; do
       print "== $h"
-      ssh $h 'mkdir -p ~/.local/share/chezmoi; cp -n ~/.zshrc ~/.zshrc.before-dots 2>/dev/null; true' &&
-      rsync -a --delete ~/.local/share/chezmoi/ $h:.local/share/chezmoi/ &&
-      ssh -t $h '[ -x ~/.local/bin/chezmoi ] || sh -c "$(curl -fsLS get.chezmoi.io)" -- -b ~/.local/bin; ~/.local/bin/chezmoi apply'
+      ssh -o ConnectTimeout=10 $h 'mkdir -p ~/.local/share/chezmoi; cp -n ~/.zshrc ~/.zshrc.before-dots 2>/dev/null; true' &&
+      rsync -a --delete $src/ $h:.local/share/chezmoi/ &&
+      ssh -t $h '[ -x ~/.local/bin/chezmoi ] || sh -c "$(curl -fsLS get.chezmoi.io)" -- -b ~/.local/bin; ~/.local/bin/chezmoi apply' ||
+      failed+=($h)
     done
+    (( $#failed == 0 )) || { print "Failed: $failed"; return 1 }
   }
 
 # ---------- Servers only ----------
@@ -73,10 +85,10 @@ fi
 
 # Ctrl-R: Atuin where installed, fzf elsewhere
 if has atuin; then
-  has fzf && FZF_CTRL_R_COMMAND= source <(fzf --zsh)
+  has fzf && FZF_CTRL_R_COMMAND= source <(fzf --zsh 2>/dev/null)
   eval "$(atuin init zsh --disable-up-arrow)"
 elif has fzf; then
-  source <(fzf --zsh)
+  source <(fzf --zsh 2>/dev/null)
 fi
 
 has zoxide && eval "$(zoxide init zsh)"

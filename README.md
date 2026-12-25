@@ -1,34 +1,62 @@
 # dotfiles
 
-One terminal setup for my Mac and Ubuntu servers, managed with
-[chezmoi](https://www.chezmoi.io/). The Mac is the source, and the `dots`
-command sends the config to each server over SSH.
+Everything needed to set up my Mac and Ubuntu servers, managed with
+[chezmoi](https://www.chezmoi.io/). I edit on the Mac, and `dots` sends the
+config to each server over SSH.
 
+## New Mac
+
+```bash
+sh -c "$(curl -fsLS get.chezmoi.io)" -- -b /tmp init --apply --use-builtin-git=true adx69
 ```
-Mac (edit here) -- dots --> home, oracle, contabo
+
+It asks for the Mac password and the SSH key passphrase, then installs
+everything. Open a new terminal and sign in to GitHub:
+
+```bash
+gh auth login
 ```
 
-## What's inside
+## New or reset server
 
-| File in repo | Installed as | Purpose |
-|---|---|---|
-| `dot_zshrc` | `~/.zshrc` | Shell, aliases, `dots` |
-| `dot_tmux.conf` | `~/.tmux.conf` | tmux settings |
-| `dot_config/starship.toml` | `~/.config/starship.toml` | Prompt, shows hostname over SSH |
-| `dot_config/git/config` | `~/.config/git/config` | Git identity and defaults |
-| `run_once_before_packages.sh` | not copied | Installs packages |
+1. Add the server, or update its IP, in the SSH config:
 
-Tools: Zsh, Starship, tmux, fzf, zoxide, eza, bat, ripgrep,
-zsh-autosuggestions, zsh-syntax-highlighting. The Mac also uses mise,
-Atuin, Bun and Java 21.
+   ```bash
+   chezmoi edit --apply ~/.ssh/config
+   ```
+
+   ```
+   Host NAME
+       HostName SERVER_IP
+       User adx
+       IdentityFile ~/.ssh/adx.key
+       IdentitiesOnly yes
+       ServerAliveInterval 60
+   ```
+
+2. Open a new terminal and run one of these. The second word is the user the
+   provider gave you, `ubuntu` if left out.
+
+   ```bash
+   dots new NAME                      # log in as ubuntu
+   dots new NAME root                 # log in as root
+   dots new NAME ubuntu ~/first.key   # log in with the provider's key
+   ```
+
+It creates the user, allows the SSH key, installs the tools and makes Zsh the
+default shell. If Docker is already there, it works without sudo.
+
+**Server gone for good?** Delete its block from the SSH config. `dots` and the
+shortcuts read their server list from there, so nothing else needs changing.
 
 ## Daily use
 
-```bash
-zshrc         # edit the shared .zshrc on the Mac
-dots          # update all servers
-dots home     # update one server
-```
+| Command | Does |
+|---|---|
+| `zshrc` | Edit the shared `.zshrc` on the Mac |
+| `dots` | Update all servers |
+| `dots NAME` | Update one server |
+| `oracle`, `contabo`, `homeserver` | SSH to that server (`server` is `homeserver`) |
 
 Save changes to GitHub:
 
@@ -37,8 +65,8 @@ cd ~/.local/share/chezmoi
 git add -A && git commit -m "Update dotfiles" && git push
 ```
 
-Do not edit `~/.zshrc` on a server. The Mac version replaces it.
-Settings for one machine go in `~/.zshrc.local`, which is never synced.
+Do not edit `~/.zshrc` on a server, because `dots` replaces it. Settings for
+one machine go in `~/.zshrc.local`, which is never synced.
 
 ## Shortcuts
 
@@ -51,98 +79,51 @@ Settings for one machine go in `~/.zshrc.local`, which is never synced.
 | `ports` `myip` `df` | Open ports, public IP, disk space |
 | `update` `reload` | Update packages, restart shell |
 | `sc` `jf` | systemctl, follow system logs (servers) |
-| `server` `oracle` `contabo` | SSH to that server (Mac) |
 
-## Set up a new Mac
+## Files
 
-1. Install [Homebrew](https://brew.sh), then the tools:
+| File | Purpose |
+|---|---|
+| `dot_zshrc` | Shell, aliases, `dots` |
+| `dot_tmux.conf` | tmux settings |
+| `dot_config/` | Starship prompt and Git settings |
+| `private_dot_ssh/` | SSH config and public key (Mac only) |
+| `adx.key.age` | SSH private key, locked with a passphrase |
+| `run_once_before_packages.sh.tmpl` | Installs tools |
+| `run_once_after_ssh-key.sh.tmpl` | Unlocks the SSH key on a new Mac |
+| `new-server.sh` | First login to a server, used by `dots new` |
 
-   ```bash
-   brew install chezmoi gh starship fzf zoxide eza bat ripgrep tmux mise atuin uv
-   brew install --cask temurin@21
-   curl -fsSL https://bun.sh/install | bash
-   ```
+## SSH key
 
-2. Apply this repo:
+This repo is public. The private key is only here as `adx.key.age`. Never
+commit `adx.key`, passwords, tokens or `.env` files.
 
-   ```bash
-   chezmoi init --apply adx69
-   exec zsh
-   ```
+Lock the key again, for example after replacing it:
 
-3. Install languages and sign in to GitHub:
+```bash
+chezmoi age encrypt --passphrase --output ~/.local/share/chezmoi/adx.key.age ~/.ssh/adx.key
+```
 
-   ```bash
-   mise use -g node@lts python@3.13
-   gh auth login
-   ```
+Get the key back by hand:
 
-4. Create a new SSH key and add its public half to each server.
-   Never copy private keys between machines.
-
-   ```bash
-   ssh-keygen -t ed25519 -f ~/.ssh/adx.key
-   ```
-
-5. Add each server to `~/.ssh/config`:
-
-   ```
-   Host home
-       HostName SERVER_IP
-       User adx
-       IdentityFile ~/.ssh/adx.key
-       IdentitiesOnly yes
-       ServerAliveInterval 60
-   ```
-
-## Add a new Ubuntu server
-
-1. Add it to `~/.ssh/config` and check that `ssh NAME` works.
-2. Add NAME to the `hosts=(...)` list in `dots` (run `zshrc`).
-3. Send the config and test it:
-
-   ```bash
-   dots NAME
-   ssh -t NAME zsh
-   ```
-
-4. If it works, make Zsh the default shell:
-
-   ```bash
-   ssh -t NAME 'sudo chsh -s /usr/bin/zsh adx'
-   ```
-
-5. Optional: use Docker without sudo. This gives the user
-   root-level control of the server.
-
-   ```bash
-   ssh -t NAME 'sudo usermod -aG docker adx'
-   ```
+```bash
+(umask 077; chezmoi age decrypt --passphrase --output ~/.ssh/adx.key ~/.local/share/chezmoi/adx.key.age)
+```
 
 ## Troubleshooting
 
-**A server cannot reach GitHub to install chezmoi.** Download it through
-a server that can. Use `linux_arm64` for ARM servers:
+**Preview changes:** `chezmoi diff`
+
+**A server cannot reach GitHub to install chezmoi.** Download it through one
+that can. Use `linux_arm64` for ARM servers:
 
 ```bash
 ssh oracle 'curl -fsSL https://github.com/twpayne/chezmoi/releases/download/v2.75.0/chezmoi_2.75.0_linux_amd64.tar.gz' | ssh NAME 'mkdir -p ~/.local/bin && tar xz -C ~/.local/bin chezmoi'
 ```
 
-**Preview changes before applying:** `chezmoi diff`
-
-**Restore the shell config from before this setup**, where a backup exists:
-
-```bash
-cp ~/.zshrc.before-dots ~/.zshrc && exec zsh
-```
+**Docker was installed after setup:** `sudo usermod -aG docker adx`, then log in again.
 
 **Go back to Bash on a server:** `sudo chsh -s /bin/bash adx`
-
-## Rules
-
-- This repo is public. No passwords, tokens, keys, `.env` files or server IPs.
-- Check a file for secrets before running `chezmoi add` on it.
-- Private or machine-specific settings go in `~/.zshrc.local`.
 
 ## Contact
 

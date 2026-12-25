@@ -1,0 +1,21 @@
+Host oracle
+    HostName 92.4.87.112
+    User adx
+    IdentityFile ~/.ssh/adx.key
+    IdentitiesOnly yes
+    ServerAliveInterval 60
+
+Host contabo
+    HostName 31.220.76.12
+    User adx
+    IdentityFile ~/.ssh/adx.key
+    IdentitiesOnly yes
+    ServerAliveInterval 60
+
+Host homeserver home
+    HostName 192.168.29.152
+    User adx
+    IdentityFile ~/.ssh/adx.key
+    IdentitiesOnly yes
+    ServerAliveInterval 60
+    ServerAliveCountMax 3

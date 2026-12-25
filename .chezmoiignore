@@ -1,1 +1,6 @@
 README.md
+new-server.sh
+adx.key.age
+{{ if ne .chezmoi.os "darwin" }}
+.ssh
+{{ end }}

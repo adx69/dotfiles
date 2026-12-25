@@ -1,0 +1,26 @@
+#!/bin/bash
+set -e
+{{ if eq .chezmoi.os "darwin" -}}
+[ -x /opt/homebrew/bin/brew ] || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+eval "$(/opt/homebrew/bin/brew shellenv)"
+export HOMEBREW_NO_INSTALL_UPGRADE=1
+brew install chezmoi gh starship fzf zoxide eza bat ripgrep tmux mise atuin uv \
+  zsh-completions zsh-autosuggestions zsh-syntax-highlighting
+/usr/libexec/java_home -v 21 >/dev/null 2>&1 || brew install --cask temurin@21
+# SHELL=/bin/sh stops the Bun installer from editing .zshrc
+[ -x ~/.bun/bin/bun ] || curl -fsSL https://bun.sh/install | SHELL=/bin/sh bash
+[ -f ~/.config/mise/config.toml ] || mise use -g node@lts python@3.13
+{{ else -}}
+sudo apt-get update
+sudo apt-get install -y zsh tmux curl rsync zsh-autosuggestions zsh-syntax-highlighting
+# Older Ubuntu releases lack some of these. The shell works without them.
+for p in fzf zoxide eza bat ripgrep; do
+  sudo apt-get install -y "$p" || echo "Skipped $p"
+done
+if ! command -v starship >/dev/null && ! sudo apt-get install -y starship; then
+  mkdir -p ~/.local/bin
+  curl -sS https://starship.rs/install.sh | sh -s -- -y -b ~/.local/bin
+fi
+sudo chsh -s /usr/bin/zsh "$(id -un)"
+if command -v docker >/dev/null; then sudo usermod -aG docker "$(id -un)"; fi
+{{ end -}}
